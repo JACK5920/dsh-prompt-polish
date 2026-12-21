@@ -60,7 +60,7 @@ const ctx = {
 		listProviders: () => [{ id: "amazon-bedrock", name: "Amazon Bedrock" }, { id: "broken", name: "Broken" }],
 		listModels: async (provider) => {
 			if (provider === "broken") throw new Error("provider cannot enumerate");
-			return [{ provider, id: "qwen3.8-flash", name: "qwen3.8-flash" }, { provider, id: "wan2.7-image", name: "wan2.7-image" }];
+			return [{ provider, id: "qwen3.8-flash", name: "Qwen Flash" }, { provider, id: "wan2.7-image", name: "Wan Image" }];
 		},
 		stream: async function* (options) {
 			seenSystem.push(options.system);
@@ -364,6 +364,7 @@ const listed = JSON.parse(res.body());
 ok("it reports the current selection", listed.current?.model === "qwen3.8-flash", listed.current);
 ok("one failing provider does not empty the picker", listed.groups.length === 1 && listed.groups[0].provider === "amazon-bedrock", listed.groups);
 ok("it lists both models", listed.groups[0].models.map((m) => m.id).join(",") === "qwen3.8-flash,wan2.7-image");
+ok("model catalog also carries native names", listed.groups[0].nativeName === "amazon-bedrock" && listed.groups[0].models.every((m) => m.nativeName === m.id && m.nativeName !== m.name), JSON.stringify(listed.groups[0]));
 ok("it exposes the optimizationMode axis", listed.modes.map((m) => m.id).join(",") === "system,user,iterate", JSON.stringify(listed.modes));
 ok("it advertises the extraction call", listed.extraction === true, listed.extraction);
 ok("templates carry only the axis members", listed.templates.map((t) => t.id).join(",") === "general-optimize,user-prompt-basic,user-prompt-professional,iterate,analytical-optimize,soul-hermes-compose,soul-openclaw-compose,user-prompt-planning,soul-iterate", listed.templates.map((t) => t.id).join(","));
