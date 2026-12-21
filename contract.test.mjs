@@ -241,6 +241,14 @@ function render() { resetHooks(); return walk(Component(props)); }
 function rebuild() { state.length = 0; posted.length = 0; extracted.length = 0; calls.length = 0; }
 const byClass = (tree, className) => tree.filter((node) => node.props?.className === className);
 const labelled = (tree, className, label) => tree.find((node) => node.props?.className === className && node.children.join("") === label);
+async function showDrop(tree, title) {
+	const button = byClass(tree, "pp-drop-btn").find((node) => node.props?.title === title);
+	if (button === undefined) throw new Error(`missing dropdown: ${title}`);
+	if (button.props?.["aria-expanded"] === true) return tree;
+	button.props.onClick();
+	await settle();
+	return render();
+}
 async function openAndRun() {
 	let tree = render();
 	await settle();
@@ -277,6 +285,12 @@ ok("clicking the seat opens the panel", byClass(tree, "pp-panel").length === 1);
 ok("the open overlay portals to document.body (docked-composer containment)", portalCalls.length > 0 && portalCalls.every((c) => c === sandboxDocument.body), String(portalCalls.length));
 const tabLabels = byClass(tree, "pp-tab").map((node) => node.children.join(""));
 ok("tabs are the optimizationMode axis, not a style axis", tabLabels.join("|") === "系统提示词|用户提示词|迭代优化", tabLabels.join("|"));
+ok("all panel pickers are self-drawn", byClass(tree, "pp-sel").length === 0 && tree.filter((node) => node.type === "select").length === 0);
+tree = await showDrop(tree, "润色用哪个模型（默认跟随输入框）");
+const modelLabels = byClass(tree, "pp-drop-item").map((node) => node.children.join(""));
+const groupLabels = byClass(tree, "pp-drop-group-label").map((node) => node.children.join(""));
+ok("model menu uses native provider/model ids", groupLabels.includes("amazon-bedrock") && modelLabels.includes("qwen3.8-flash") && modelLabels.includes("wan2.7-image"), JSON.stringify({ groupLabels, modelLabels }));
+tree = await showDrop(tree, "使用哪个优化模板");
 /**
  * The option values of the template picker, as a set. Derived from the registry
  * rather than a whitelist of ids: a filter that names the ids it expects cannot
@@ -284,8 +298,8 @@ ok("tabs are the optimizationMode axis, not a style axis", tabLabels.join("|") =
  * assertion exists to catch.
  */
 const templateIdsOf = (mode) => Object.values(TEMPLATES).filter((t) => t.optimizationMode === mode).map((t) => t.id);
-const pickerValues = (node) => byClass(node, "pp-sel")
-	.flatMap((sel) => (sel.children ?? []).map((child) => child?.props?.value))
+const pickerValues = (node) => byClass(node, "pp-drop-item")
+	.map((item) => item.props?.["data-value"])
 	.filter((value) => typeof value === "string" && value !== "");
 const systemFamily = templateIdsOf("system");
 ok("system family offers every template the registry has for it", (() => {
@@ -327,14 +341,16 @@ tree = render();
 ok("用户提示词 starts on the documented default 专业优化", posted.at(-1)?.templateId === "user-prompt-professional", JSON.stringify(posted));
 ok("that family still carries the draft as targetPrompt", posted.at(-1)?.targetPrompt === "帮我写个周报" && posted.at(-1)?.optimizationMode === "user");
 const userFamily = templateIdsOf("user");
+tree = await showDrop(tree, "使用哪个优化模板");
 const shownUser = pickerValues(tree).filter((value) => userFamily.includes(value));
 ok("the user family exposes every one of its templates", shownUser.length === userFamily.length && userFamily.every((id) => shownUser.includes(id)), shownUser.join("|"));
 
 /* ---- picking the second template in a family re-runs -------------------- */
 posted.length = 0;
-const tplSelect = byClass(tree, "pp-sel").find((node) => node.props?.title === "使用哪个优化模板");
-ok("a template picker exists", tplSelect !== undefined);
-tplSelect.props.onChange({ target: { value: "user-prompt-basic" } });
+tree = await showDrop(tree, "使用哪个优化模板");
+const basicItem = byClass(tree, "pp-drop-item").find((node) => node.props?.["data-value"] === "user-prompt-basic");
+ok("a self-drawn template picker exists", basicItem !== undefined);
+basicItem.props.onClick();
 await settle();
 ok("choosing 基础优化 away from the default posts that template", posted.at(-1)?.templateId === "user-prompt-basic", JSON.stringify(posted.at(-1)));
 
