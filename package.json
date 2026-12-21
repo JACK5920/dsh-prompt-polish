@@ -28,15 +28,15 @@
     }
   },
   "engines": {
-    "dsh": ">=0.1.7-0",
+    "dsh": ">=0.2.2-rc.2",
     "node": ">=18"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
     "@deepseek-ai/dsh-client-runtime": "*",
     "@deepseek-ai/dsh-llm": ">=0.1.7-0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
