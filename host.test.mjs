@@ -34,7 +34,7 @@ const bug = (label, isCorrect, detail) => {
 };
 
 ok("plugin name", name === "prompt-polish", name);
-ok("declares its four services", inject.join(",") === "webServer,connection,llm,agentDefaultModel", inject.join(","));
+ok("declares its three services", inject.join(",") === "webServer,llm,agentDefaultModel", inject.join(","));
 ok("exports all three route paths", [OPTIMIZE_ROUTE, MODELS_ROUTE, EXTRACT_ROUTE].join(",") === "/prompt-polish/optimize,/prompt-polish/models,/prompt-polish/extract-variables", `${OPTIMIZE_ROUTE}|${MODELS_ROUTE}|${EXTRACT_ROUTE}`);
 
 /* -------------------------------------------------------------------------- *
@@ -55,7 +55,6 @@ function setReply(text) { streamBehaviour = "reply"; replyChunks = [text]; }
 const ctx = {
 	effect: (fn, label) => { effects.push(label); return fn(); },
 	webServer: { register: (row) => { routes[row.path] = row; return () => { delete routes[row.path]; }; } },
-	connection: { requestRejection: () => void 0 },
 	agentDefaultModel: { currentSelection: () => ({ provider: "amazon-bedrock", model: "qwen3.8-flash" }) },
 	llm: {
 		listProviders: () => [{ id: "amazon-bedrock", name: "Amazon Bedrock" }, { id: "broken", name: "Broken" }],
@@ -306,15 +305,8 @@ res = makeRes();
 await optimize.handler(makeReq({ optimizationMode: "user", targetPrompt: "x", filler: "z".repeat(1024 * 1024 + 64) }), res);
 ok("an oversized BODY -> 413 payload-too-large", res.statusCode === 413 && JSON.parse(res.body()).code === "payload-too-large", res.statusCode);
 
-/* ---- the trust fence runs before any model call ---- */
-ctx.connection.requestRejection = () => 401;
-const callsBefore = seenSystem.length;
-res = await run({ optimizationMode: "user", targetPrompt: "x" });
-ok("untrusted request is rejected with no model call", res.statusCode === 401 && seenSystem.length === callsBefore, { status: res.statusCode, calls: seenSystem.length - callsBefore });
-res = makeRes();
-await extract.handler(makeReq({ promptContent: "x" }), res);
-ok("the extract route is behind the same fence", res.statusCode === 401 && seenSystem.length === callsBefore, res.statusCode);
-ctx.connection.requestRejection = () => void 0;
+/* ---- WebServer owns the trust fence ---- */
+ok("all routes require WebServer authentication", [MODELS_ROUTE, OPTIMIZE_ROUTE, EXTRACT_ROUTE].every((path) => routes[path]?.auth === "required"), [MODELS_ROUTE, OPTIMIZE_ROUTE, EXTRACT_ROUTE].map((path) => `${path}:${routes[path]?.auth}`).join(" "));
 
 /* -------------------------------------------------------------------------- *
  * 6. Streaming failure paths
